@@ -355,7 +355,6 @@ class EdpSolarApi:
                     }
 
             #device_ids = [device["deviceLocalId"] for device in devices]
-            _LOGGER.debug(available_devices)
             # Store state
             with self._lock:
                 self.available_device_ids = device_ids
@@ -408,7 +407,13 @@ class EdpSolarApi:
                         if self.instant_power_produced is not None and self.instant_power_from_grid is not None and self.instant_power_injected is not None:
                             self.instant_power_consumed = self.instant_power_produced + self.instant_power_from_grid - self.instant_power_injected
                             self.energy_consumed.add_point(current_time, self.instant_power_consumed)
-                    _LOGGER.debug(f'Power Produced: {self.instant_power_produced} Power From Grid: {self.instant_power_from_grid} Power To Grid: {self.instant_power_injected} Total Power Consumed: {self.instant_power_consumed}')
+                    _LOGGER.debug(
+                        "Power produced: %s; from grid: %s; to grid: %s; consumed: %s",
+                        self.instant_power_produced,
+                        self.instant_power_from_grid,
+                        self.instant_power_injected,
+                        self.instant_power_consumed,
+                    )
                     if self.hass:
                         asyncio.run_coroutine_threadsafe(
                             self.async_send_signal(), 

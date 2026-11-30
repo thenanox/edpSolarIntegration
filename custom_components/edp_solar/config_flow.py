@@ -28,7 +28,11 @@ class EdpSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
-                {vol.Required("country", default="PT"): vol.In({"PT": "Portugal", "ES": "España"})}
+                {
+                    vol.Required("country", default="PT"): vol.In(
+                        {"PT": "Portugal", "ES": "España"}
+                    ),
+                }
             ),
         )
 

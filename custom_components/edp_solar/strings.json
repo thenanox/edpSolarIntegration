@@ -13,7 +13,7 @@
         }
       },
       "spanish_oauth": {
-        "description": "Open this address in a browser: {authorization_url}\n\nSign in to EDP. When the browser reaches edpc://solar, copy the full address from the address bar and paste it below.",
+        "description": "Open this address in a desktop browser: {authorization_url}\n\nSign in to EDP. EDP only allows its mobile-app return address, so browsers may show an error instead of the return address. Open Developer Tools > Network, select the final POST to /login and copy its Location response header (it starts with edpc://solar). Paste that full value below. This is only needed once; Home Assistant renews the access afterwards.",
         "data": {
           "callback_url": "EDP callback address"
         },
