@@ -396,7 +396,11 @@ class EdpSolarApi:
                     state_vars = payload['data'][0].get('stateVariables', {})
                     raw_vars = {}
                     for index, item in enumerate(payload['data']):
-                        prefix = "" if index == 0 else f"{index}/"
+                        prefix = f"{index}/"
+                        # The entry's own fields (which channel it is), then its variables
+                        for key, value in item.items():
+                            if key != 'stateVariables' and (value is None or isinstance(value, (str, int, float, bool))):
+                                raw_vars[f"{prefix}@{key}"] = value
                         for key, value in item.get('stateVariables', {}).items():
                             raw_vars[prefix + key] = value
                     _LOGGER.debug("Realtime state variables: %s", raw_vars)
