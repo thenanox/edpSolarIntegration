@@ -1,8 +1,9 @@
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
-from homeassistant.const import UnitOfPower, UnitOfEnergy
+from homeassistant.const import EntityCategory, UnitOfPower, UnitOfEnergy
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .const import DOMAIN
 import logging
+import time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,12 +25,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
         EdpSolarEnergyFromGrid(api, entry.entry_id),
         EdpSolarEnergyInjected(api, entry.entry_id),
         EdpSolarEnergyProduced(api, entry.entry_id),
+        EdpSolarLastRealtimeVariablesSensor(api, entry.entry_id),
     ]
     async_add_entities(sensors)
 
     # Listen for updates from the API (triggered by MQTT callback)
     async def _update_sensors():
         for sensor in sensors:
+            if isinstance(sensor, EdpSolarLastRealtimeVariablesSensor) and not sensor.should_write():
+                continue
             sensor.async_schedule_update_ha_state(True)
 
     entry.async_on_unload(
@@ -217,3 +221,45 @@ class EdpSolarEnergyProduced(EdpSolarBaseSensor):
     def native_value(self):
         ws = self.api.get_values().get("energy_produced")
         return ws / 3600 if ws is not None else None  # Convert to Wh if desired
+
+
+class EdpSolarLastRealtimeVariablesSensor(EdpSolarBaseSensor):
+    """Diagnostic: names and values of the last realtime message from the meter.
+
+    Meters outside Portugal can send other variables (for example, grid export).
+    The state lists the variable names; the attributes hold their values. It is
+    written when the names change, and at most once a minute otherwise, so the
+    recorder is not flooded by the two-second realtime stream.
+    """
+
+    _attr_name = "Last Realtime Variables"
+    _attr_icon = "mdi:code-json"
+    _attr_unique_id = "edp_solar_last_realtime_variables"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _min_interval = 60
+
+    def __init__(self, api, entry_id):
+        super().__init__(api, entry_id)
+        self._written_names = None
+        self._written_at = 0.0
+
+    def _variables(self):
+        return self.api.get_values().get("last_realtime_vars") or {}
+
+    def should_write(self):
+        names = tuple(sorted(self._variables()))
+        now = time.monotonic()
+        if names != self._written_names or now - self._written_at >= self._min_interval:
+            self._written_names = names
+            self._written_at = now
+            return True
+        return False
+
+    @property
+    def native_value(self):
+        names = sorted(self._variables())
+        return ", ".join(names)[:255] if names else None
+
+    @property
+    def extra_state_attributes(self):
+        return dict(self._variables())

@@ -42,6 +42,8 @@ class EdpSolarApi:
         self.available_devices = {}
         self.house_id = None
         self.user_id = None
+        # Diagnostic: every state variable of the last realtime message, to map new meters
+        self.last_realtime_vars = {}
         
         self.energy_consumed = TrapezoidalRiemannSum()
         self.energy_produced = TrapezoidalRiemannSum()
@@ -392,7 +394,14 @@ class EdpSolarApi:
                 if device is not None:
                     current_time = time.time()
                     state_vars = payload['data'][0].get('stateVariables', {})
+                    raw_vars = {}
+                    for index, item in enumerate(payload['data']):
+                        prefix = "" if index == 0 else f"{index}/"
+                        for key, value in item.get('stateVariables', {}).items():
+                            raw_vars[prefix + key] = value
+                    _LOGGER.debug("Realtime state variables: %s", raw_vars)
                     with self._lock:
+                        self.last_realtime_vars = raw_vars
                         if device["device_type"] == DeviceConfig.GRID.name:
                             if 'emeter:power_aminus' in state_vars:
                                 self.instant_power_injected = state_vars['emeter:power_aminus']
@@ -497,5 +506,6 @@ class EdpSolarApi:
                 "energy_consumed": self.energy_consumed.get_sum(),
                 "energy_injected": self.energy_injected.get_sum(),
                 "energy_from_grid": self.energy_from_grid.get_sum(),
-                "energy_produced": self.energy_produced.get_sum()
+                "energy_produced": self.energy_produced.get_sum(),
+                "last_realtime_vars": dict(self.last_realtime_vars),
             }
