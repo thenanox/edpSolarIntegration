@@ -24,9 +24,11 @@ from .trapezoidal_riemann_sum import TrapezoidalRiemannSum
 _LOGGER = logging.getLogger(__name__)
 
 class EdpSolarApi:
-    def __init__(self, username, password, hass=None):
+    def __init__(self, username=None, password=None, hass=None, refresh_token=None, cognito_username=None):
         self.username = username
         self.password = password
+        self.auth_method = "oauth" if refresh_token else "password"
+        self.cognito_username = cognito_username
         self.hass = hass
         self._lock = threading.Lock()
         self._mqtt_client = None
@@ -55,7 +57,7 @@ class EdpSolarApi:
         # Authentication variables
         self.access_token = None
         self.id_token = None
-        self.refresh_token = None
+        self.refresh_token = refresh_token
         self.device_key = None
         self.device_group_key = None
         self.identity_id = None
@@ -134,9 +136,48 @@ class EdpSolarApi:
                 "Salt": base64.standard_b64encode(bytearray.fromhex(salt)).decode("utf-8"),
             }
         
+    def _auth_with_refresh_token(self):
+            """Refresh a Hosted UI session and obtain AWS IoT credentials."""
+            cognito_idp = boto3.client('cognito-idp', region_name=REGION)
+            cognito_identity = boto3.client('cognito-identity', region_name=REGION)
+            secret_hash = EdpSolarApi.get_secret_hash(
+                self.cognito_username, CLIENT_ID, CLIENT_SECRET
+            )
+            response = cognito_idp.initiate_auth(
+                AuthFlow='REFRESH_TOKEN_AUTH',
+                AuthParameters={
+                    'REFRESH_TOKEN': self.refresh_token,
+                    'SECRET_HASH': secret_hash,
+                },
+                ClientId=CLIENT_ID,
+            )
+            result = response['AuthenticationResult']
+            with self._lock:
+                self.access_token = result['AccessToken']
+                self.id_token = result['IdToken']
+
+            logins = {f'cognito-idp.{REGION}.amazonaws.com/{ID_USER_POOL}': self.id_token}
+            identity = cognito_identity.get_id(
+                IdentityPoolId=IDENTITY_POOL_ID,
+                Logins=logins,
+            )
+            credentials = cognito_identity.get_credentials_for_identity(
+                IdentityId=identity['IdentityId'],
+                Logins=logins,
+            )['Credentials']
+            with self._lock:
+                self.identity_id = identity['IdentityId']
+                self.access_key = credentials['AccessKeyId']
+                self.secret_key = credentials['SecretKey']
+                self.session_token = credentials['SessionToken']
+                self.user_id = self.cognito_username
+
     def auth(self):
             # --- Step 1: Cognito Authentication ---
             _LOGGER.debug("Starting auth")
+            if self.auth_method == "oauth":
+                self._auth_with_refresh_token()
+                return
             cognito_idp = boto3.client('cognito-idp', region_name=REGION)
             #cognito_idp = await self.hass.async_add_executor_job(functools.partial(boto3.client, 'cognito-idp', region_name=REGION))
             cognito_identity = boto3.client('cognito-identity', region_name=REGION)

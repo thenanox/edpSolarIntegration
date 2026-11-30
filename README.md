@@ -15,6 +15,16 @@ The integration is done to support my needs in Home Assistant and is not in any 
 
 Integration creates a Device called **EDP Solar** with several available sensor entities.
 
+## Spain (experimental)
+
+Choose **Spain** when adding the integration. Home Assistant will show an EDP
+authorization address. Open it in a desktop browser where the EDP Solar app is
+not installed, sign in, and copy the `edpc://solar` address that the browser
+tries to open back into the form.
+
+The integration stores the resulting refresh token in Home Assistant's private
+config-entry storage. It does not store the EDP password.
+
 #### Currently Available Sensors
 
 | Name | Sensor Name | Value Origin | Units | Value Meaning |

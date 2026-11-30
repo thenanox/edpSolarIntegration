@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "country": "País"
+        }
+      },
+      "portugal": {
+        "data": {
+          "username": "Usuario",
+          "password": "Contraseña"
+        }
+      },
+      "spanish_oauth": {
+        "description": "Abre esta dirección en un navegador: {authorization_url}\n\nEntra en EDP. Cuando el navegador llegue a edpc://solar, copia la dirección completa de la barra y pégala abajo.",
+        "data": {
+          "callback_url": "Dirección de retorno de EDP"
+        },
+        "error": {
+          "oauth_failed": "EDP no aceptó el retorno. Inicia el flujo otra vez."
+        }
+      }
+    }
+  }
+}
