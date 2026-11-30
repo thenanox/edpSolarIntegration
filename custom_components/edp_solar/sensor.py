@@ -262,4 +262,9 @@ class EdpSolarLastRealtimeVariablesSensor(EdpSolarBaseSensor):
 
     @property
     def extra_state_attributes(self):
-        return dict(self._variables())
+        values = self.api.get_values()
+        return {
+            **self._variables(),
+            "@channels": values.get("channel_types") or {},
+            "@modules": values.get("modules_summary") or [],
+        }

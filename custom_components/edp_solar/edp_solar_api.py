@@ -44,6 +44,11 @@ class EdpSolarApi:
         self.user_id = None
         # Diagnostic: every state variable of the last realtime message, to map new meters
         self.last_realtime_vars = {}
+        # Realtime entry localId -> DeviceConfig name, from the modules' groups.
+        # A Spanish meter is one device with two channels (grid and solar), each
+        # sent as its own entry in the same message, in any order.
+        self.channel_types = {}
+        self.modules_summary = []
         
         self.energy_consumed = TrapezoidalRiemannSum()
         self.energy_produced = TrapezoidalRiemannSum()
@@ -336,6 +341,8 @@ class EdpSolarApi:
             modules_response = await loop.run_in_executor(None, functools.partial(requests.get, url,headers = headers))
             modules = modules_response.json()
             module_map = {module['deviceId']: module for module in modules['Modules']}
+            channel_types, modules_summary = EdpSolarApi.channel_types_from_modules(modules['Modules'])
+            _LOGGER.debug("Realtime channels from modules: %s", channel_types)
             available_devices = {}
             for device in devices:                
                 device_id = device['deviceId']
@@ -361,6 +368,8 @@ class EdpSolarApi:
             with self._lock:
                 self.available_device_ids = device_ids
                 self.available_devices = available_devices
+                self.channel_types = channel_types
+                self.modules_summary = modules_summary
                 self.house_id = house_id
                 #self.user_id = user_id
 
@@ -383,6 +392,35 @@ class EdpSolarApi:
             mqtt_client.connect()
             self._mqtt_client = mqtt_client
 
+    @staticmethod
+    def channel_types_from_modules(modules):
+        """Map each module identifier to its meter type.
+
+        Every string field of a module is a candidate identifier, because the
+        field that matches a realtime entry's localId is not documented. A value
+        shared by modules of different types (the deviceId of a two-channel
+        meter, a status) is ambiguous and dropped.
+        """
+        candidates = {}
+        summary = []
+        for module in modules:
+            groups = module.get('groups', []) or []
+            if 'PRODUCTION_METER' in groups:
+                module_type = DeviceConfig.PRODUCTION.name
+            elif 'CONSUMPTION_METER' in groups:
+                module_type = DeviceConfig.GRID.name
+            else:
+                module_type = DeviceConfig.NOT_CONFIGURED.name
+            scalars = {k: v for k, v in module.items() if isinstance(v, (str, int, float, bool))}
+            summary.append({**scalars, "groups": list(groups)})
+            if module_type == DeviceConfig.NOT_CONFIGURED.name:
+                continue
+            for value in scalars.values():
+                if isinstance(value, str) and value:
+                    candidates.setdefault(value, set()).add(module_type)
+        channel_types = {value: types.pop() for value, types in candidates.items() if len(types) == 1}
+        return channel_types, summary
+
     def custom_callback(self, client, userdata, message):
             payload = json.loads(message.payload.decode())
             if message.topic.endswith("/fromDev/realtime") and 'data' in payload and len(payload['data']) > 0:
@@ -393,7 +431,6 @@ class EdpSolarApi:
                         break  # Exit loop after first match
                 if device is not None:
                     current_time = time.time()
-                    state_vars = payload['data'][0].get('stateVariables', {})
                     raw_vars = {}
                     for index, item in enumerate(payload['data']):
                         prefix = f"{index}/"
@@ -406,17 +443,22 @@ class EdpSolarApi:
                     _LOGGER.debug("Realtime state variables: %s", raw_vars)
                     with self._lock:
                         self.last_realtime_vars = raw_vars
-                        if device["device_type"] == DeviceConfig.GRID.name:
-                            if 'emeter:power_aminus' in state_vars:
-                                self.instant_power_injected = state_vars['emeter:power_aminus']
-                                self.energy_injected.add_point(current_time, self.instant_power_injected)
-                            if 'emeter:power_aplus' in state_vars:
-                                self.instant_power_from_grid = state_vars['emeter:power_aplus']
-                                self.energy_from_grid.add_point(current_time, self.instant_power_from_grid)
-                        if device["device_type"] == DeviceConfig.PRODUCTION.name:
-                            if 'emeter:power_aminus' in state_vars:
-                                self.instant_power_produced = state_vars['emeter:power_aminus']
-                                self.energy_produced.add_point(current_time, self.instant_power_produced)
+                        # Each entry is one channel. Meters only send the variables
+                        # that changed, so keep the last value of the others.
+                        for item in payload['data']:
+                            state_vars = item.get('stateVariables', {}) or {}
+                            channel_type = self.channel_types.get(item.get('localId'), device["device_type"])
+                            if channel_type == DeviceConfig.GRID.name:
+                                if 'emeter:power_aminus' in state_vars:
+                                    self.instant_power_injected = state_vars['emeter:power_aminus']
+                                    self.energy_injected.add_point(current_time, self.instant_power_injected)
+                                if 'emeter:power_aplus' in state_vars:
+                                    self.instant_power_from_grid = state_vars['emeter:power_aplus']
+                                    self.energy_from_grid.add_point(current_time, self.instant_power_from_grid)
+                            elif channel_type == DeviceConfig.PRODUCTION.name:
+                                if 'emeter:power_aminus' in state_vars:
+                                    self.instant_power_produced = state_vars['emeter:power_aminus']
+                                    self.energy_produced.add_point(current_time, self.instant_power_produced)
                         if self.instant_power_produced is not None and self.instant_power_from_grid is not None and self.instant_power_injected is not None:
                             self.instant_power_consumed = self.instant_power_produced + self.instant_power_from_grid - self.instant_power_injected
                             self.energy_consumed.add_point(current_time, self.instant_power_consumed)
@@ -512,4 +554,6 @@ class EdpSolarApi:
                 "energy_from_grid": self.energy_from_grid.get_sum(),
                 "energy_produced": self.energy_produced.get_sum(),
                 "last_realtime_vars": dict(self.last_realtime_vars),
+                "channel_types": dict(self.channel_types),
+                "modules_summary": list(self.modules_summary),
             }
