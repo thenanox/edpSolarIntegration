@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+
+main {
+  max-width: 34rem;
+  padding: 2rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.7rem 1rem;
+}
+
+.hint {
+  margin-top: 1.5rem;
+  opacity: 0.8;
+}

@@ -13,7 +13,7 @@
         }
       },
       "spanish_oauth": {
-        "description": "Abre esta dirección en un navegador de escritorio: {authorization_url}\n\nEntra en EDP. EDP solo permite la dirección de retorno de su app móvil, así que el navegador puede mostrar un error en vez de enseñar el retorno. Abre Herramientas para desarrolladores > Red, selecciona el último POST a /login y copia la cabecera de respuesta Location (empieza por edpc://solar). Pega abajo ese valor completo. Solo hace falta una vez: después Home Assistant renueva el acceso solo.",
+        "description": "Abre esta dirección en Chrome, en un ordenador: {authorization_url}\n\nEntra en EDP. EDP solo devuelve a la dirección de su app móvil (edpc://solar), que el navegador no puede abrir. Con la extensión \"EDP Solar → Home Assistant\" (https://github.com/thenanox/edpSolarIntegration/tree/es-oauth-test/extension) instalada, la pestaña cambia a \"Retorno de EDP recibido\": pulsa \"Copiar y borrar\" y pega abajo el valor.\n\nSin la extensión: Herramientas para desarrolladores > Red, selecciona el último POST a /login y copia la cabecera de respuesta Location (empieza por edpc://solar).\n\nSolo hace falta una vez: después Home Assistant renueva el acceso solo.",
         "data": {
           "callback_url": "Dirección de retorno de EDP"
         },

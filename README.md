@@ -18,12 +18,17 @@ Integration creates a Device called **EDP Solar** with several available sensor 
 ## Spain (experimental)
 
 Choose **Spain** when adding the integration. Home Assistant will show an EDP
-authorization address. Open it in a desktop browser and sign in. The EDP
-client only accepts the mobile application's `edpc://solar` callback, so the
-browser can show an error instead of exposing it. In Developer Tools > Network,
-select the final `POST /login` and copy its `Location` response header back
-into the form. This is a one-time authorization: Home Assistant stores the
-resulting refresh token and renews it afterwards.
+authorization address. Open it in Chrome on a computer and sign in. The EDP
+client only accepts the mobile application's `edpc://solar` callback, which
+browsers cannot open.
+
+The companion Chrome extension in [`extension/`](extension/) catches that
+callback and gives you a **Copiar y borrar** button: paste the value into the
+form. Without the extension, use Developer Tools > Network, select the final
+`POST /login` and copy its `Location` response header.
+
+This is a one-time authorization: Home Assistant stores the resulting refresh
+token and renews it afterwards.
 
 The integration stores the resulting refresh token in Home Assistant's private
 config-entry storage. It does not store the EDP password.

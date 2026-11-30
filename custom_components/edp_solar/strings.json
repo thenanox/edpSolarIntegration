@@ -13,7 +13,7 @@
         }
       },
       "spanish_oauth": {
-        "description": "Open this address in a desktop browser: {authorization_url}\n\nSign in to EDP. EDP only allows its mobile-app return address, so browsers may show an error instead of the return address. Open Developer Tools > Network, select the final POST to /login and copy its Location response header (it starts with edpc://solar). Paste that full value below. This is only needed once; Home Assistant renews the access afterwards.",
+        "description": "Open this address in Chrome on a computer: {authorization_url}\n\nSign in to EDP. EDP only returns to its mobile-app address (edpc://solar), which browsers cannot open. With the extension \"EDP Solar → Home Assistant\" (https://github.com/thenanox/edpSolarIntegration/tree/es-oauth-test/extension) installed, the tab changes to \"Retorno de EDP recibido\": select \"Copiar y borrar\" and paste the value below.\n\nWithout the extension: Developer Tools > Network, select the final POST to /login and copy its Location response header (it starts with edpc://solar).\n\nThis is only needed once; Home Assistant renews the access afterwards.",
         "data": {
           "callback_url": "EDP callback address"
         },
